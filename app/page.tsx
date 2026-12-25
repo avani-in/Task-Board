@@ -10,10 +10,10 @@ import {
 } from "@hello-pangea/dnd";
 
 const COLUMNS = [
-  { id: "todo", label: "To Do", color: "bg-blue-100", textColor: "text-blue-700" },
-  { id: "in_progress", label: "In Progress", color: "bg-yellow-100", textColor: "text-yellow-700" },
-  { id: "in_review", label: "In Review", color: "bg-purple-100", textColor: "text-purple-700" },
-  { id: "done", label: "Done", color: "bg-green-100", textColor: "text-green-700" },
+  { id: "todo", label: "To Do", color: "bg-blue-200", textColor: "text-blue-800" },
+  { id: "in_progress", label: "In Progress", color: "bg-yellow-200", textColor: "text-yellow-800" },
+  { id: "in_review", label: "In Review", color: "bg-purple-200", textColor: "text-purple-800" },
+  { id: "done", label: "Done", color: "bg-green-200", textColor: "text-green-800" },
 ];
 
 interface TeamMember {
@@ -38,12 +38,13 @@ interface Task {
   due_date: string | null;
   assignee_id: string | null;
   created_at: string;
+  comment_count?: number;
 }
 
 const priorityColors: Record<string, string> = {
-  low: "bg-gray-100 border-gray-300",
-  normal: "bg-cyan-50 border-cyan-300",
-  high: "bg-red-50 border-red-300",
+  low: "border-l-[6px] border-l-gray-400",
+  normal: "border-l-[6px] border-l-cyan-500",
+  high: "border-l-[6px] border-l-red-500",
 };
 
 function getDueBadge(due_date: string | null) {
@@ -57,18 +58,18 @@ function getDueBadge(due_date: string | null) {
   if (diff < 0)
     return (
       <span className="text-xs bg-red-100 text-red-600 px-1.5 py-0.5 rounded">
-        Overdue
+        Overdue: {due.toLocaleDateString()}
       </span>
     );
   if (diff <= 2)
     return (
       <span className="text-xs bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded">
-        Due soon
+        Due soon: {due.toLocaleDateString()}
       </span>
     );
   return (
-    <span className="text-xs text-gray-400">
-      {due.toLocaleDateString()}
+    <span className="text-xs text-black">
+      Due: {due.toLocaleDateString()}
     </span>
   );
 }
@@ -96,12 +97,12 @@ function TaskCard({
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           onClick={() => onClick(task)}
-          className={`rounded-lg p-3 mb-2 shadow-sm border group cursor-pointer ${
+          className={`rounded-lg p-3 mb-2 shadow-sm bg-amber-50 border border-gray-200 group cursor-pointer ${
             priorityColors[task.priority] || priorityColors.normal
           } ${snapshot.isDragging ? "shadow-lg" : ""}`}
         >
           <div className="flex items-start justify-between">
-            <p className="text-sm font-medium text-gray-800">{task.title}</p>
+            <p className="text-sm font-bold text-gray-800">{task.title}</p>
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -113,12 +114,17 @@ function TaskCard({
             </button>
           </div>
           {task.description && (
-            <p className="text-xs text-gray-500 mt-1 line-clamp-2">
+            <p className="text-xs text-black mt-1 line-clamp-2">
               {task.description}
             </p>
           )}
           <div className="flex items-center gap-2 mt-2">
             {getDueBadge(task.due_date)}
+            <span className="text-xs text-gray-600">
+              {(task.comment_count || 0) > 0
+                ? `${task.comment_count} comment${task.comment_count === 1 ? "" : "s"}`
+                : "Click to comment"}
+            </span>
             {assignee && (
               <div
                 className="w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-bold ml-auto"
@@ -149,7 +155,7 @@ function Column({
   members: TeamMember[];
 }) {
   return (
-    <div className={`${column.color} rounded-xl p-3 min-w-[280px] w-[280px] flex-shrink-0`}>
+    <div className={`${column.color} rounded-xl p-3 min-w-[200px] flex-1`}>
       <div className="flex items-center gap-2 mb-3 px-1">
         <h2 className={`font-semibold text-sm ${column.textColor}`}>{column.label}</h2>
         <span className="text-xs text-gray-400 ml-auto">{tasks.length}</span>
@@ -160,7 +166,7 @@ function Column({
           <div
             ref={provided.innerRef}
             {...provided.droppableProps}
-            className={`min-h-[200px] rounded-lg transition-colors ${
+            className={`min-h-[70vh] rounded-lg transition-colors ${
               snapshot.isDraggingOver ? "bg-gray-200" : ""
             }`}
           >
@@ -229,11 +235,10 @@ function TaskDetail({
     fetchComments();
   }
 
-  async function updateAssignee(id: string) {
-    setAssigneeId(id);
+  async function saveChanges() {
     await supabase
       .from("tasks")
-      .update({ assignee_id: id || null })
+      .update({ assignee_id: assigneeId || null })
       .eq("id", task.id);
     onUpdate();
   }
@@ -259,7 +264,7 @@ function TaskDetail({
           </label>
           <select
             value={assigneeId}
-            onChange={(e) => updateAssignee(e.target.value)}
+            onChange={(e) => setAssigneeId(e.target.value)}
             className="border rounded-lg px-3 py-1.5 w-full text-sm text-black"
           >
             <option value="">Unassigned</option>
@@ -270,6 +275,13 @@ function TaskDetail({
             ))}
           </select>
         </div>
+
+        <button
+          onClick={saveChanges}
+          className="bg-green-500 text-white px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-green-600 mb-4 self-start"
+        >
+          Save Changes
+        </button>
 
         {/* Comments */}
         <div className="flex-1 overflow-y-auto mb-3">
@@ -550,7 +562,6 @@ export default function Home() {
   const [showTeam, setShowTeam] = useState(false);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [search, setSearch] = useState("");
-  const [ready, setReady] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -563,7 +574,6 @@ export default function Home() {
         session = data.session;
       }
       setUserId(session?.user?.id || null);
-      setReady(true);
       fetchTasks();
       fetchMembers();
     }
@@ -574,13 +584,17 @@ export default function Home() {
     setLoading(true);
     const { data, error } = await supabase
       .from("tasks")
-      .select("*")
+      .select("*, comments(count)")
       .order("created_at", { ascending: true });
 
     if (error) {
       console.error(error);
     } else {
-      setTasks(data || []);
+      const tasksWithCounts = (data || []).map((t: any) => ({
+        ...t,
+        comment_count: t.comments?.[0]?.count || 0,
+      }));
+      setTasks(tasksWithCounts);
     }
     setLoading(false);
   }
@@ -632,10 +646,17 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b px-6 py-4 flex items-center justify-between">
-        <h1 className="text-xl font-bold text-gray-800">Task Board</h1>
-        <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-blue-50 to-indigo-100">
+      <header className="bg-white border-b px-6 py-4">
+        <h1 className="text-3xl font-bold text-gray-800 text-center mb-3">Task Board</h1>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4 text-sm text-gray-500">
+            <span className="font-medium text-gray-700">Task Priority:</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-gray-400 inline-block"></span> Low</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-cyan-500 inline-block"></span> Normal</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm bg-red-500 inline-block"></span> High</span>
+          </div>
+          <div className="flex items-center gap-3">
           <input
             type="text"
             placeholder="Search tasks..."
@@ -645,9 +666,9 @@ export default function Home() {
           />
           <button
             onClick={() => setShowTeam(true)}
-            className="border border-gray-300 text-gray-700 px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-50"
+            className="bg-indigo-500 text-white px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-indigo-600"
           >
-            Team
+            Create/Edit Team
           </button>
           <button
             onClick={() => setShowModal(true)}
@@ -655,6 +676,7 @@ export default function Home() {
           >
             + New Task
           </button>
+          </div>
         </div>
       </header>
 
